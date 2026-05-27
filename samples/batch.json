@@ -1,0 +1,8 @@
+{
+  "profiles": [
+    "profiles/clients.json",
+    "profiles/orders.json"
+  ],
+  "out": "../out",
+  "continueOnError": false
+}

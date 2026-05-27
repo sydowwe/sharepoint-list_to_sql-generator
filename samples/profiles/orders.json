@@ -1,0 +1,47 @@
+{
+  // Cross-list FK pattern: the "Client" column in SharePoint exports as "1;#Ján Novák"
+  // where 1 is the SP ID of the linked row in the Clients list.
+  // Steps:
+  //   1. sharepoint: "lookupId" extracts just the numeric part ("1")
+  //   2. type: "lookup" emits (SELECT id FROM "public"."client" WHERE "legacy_sp_id" = 1 LIMIT 1)
+  //   3. lookupValueType: "long" makes the literal unquoted (1 not '1') so it matches the bigint column
+  // Run clients.json first so legacy_sp_id rows exist before this profile runs.
+  "$schema": "../profile.schema.json",
+  "source": {
+    "file": "../exports/orders-sample.csv",
+    "format": "csv",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "culture": "sk-SK",
+    "skipSystemColumns": true
+  },
+  "defaults": {
+    "stringTransforms": ["trim", "collapseWhitespace", "normalizeUnicode", "stripControlChars"],
+    "emptyStringAsNull": true,
+    "onConflict": "doNothing",
+    "conflictKey": ["legacy_sp_id"],
+    "batchSize": 500
+  },
+  "targets": [
+    {
+      "table": "order",
+      "schema": "public",
+      "columns": [
+        { "source": "Title",     "target": "title",       "type": "text",      "required": true, "transforms": ["trim"] },
+        { "source": "Amount",    "target": "amount",      "type": "decimal",   "nullIfEmpty": true },
+        { "source": "OrderDate", "target": "order_date",  "type": "date" },
+        { "source": "Status",    "target": "status",      "type": "enum",      "enumValues": ["Pending", "Completed", "Cancelled"] },
+        {
+          "source": "Client",
+          "target": "client_id",
+          "type": "lookup",
+          "sharepoint": "lookupId",
+          "lookupTable": "client",
+          "lookupColumn": "legacy_sp_id",
+          "lookupValueType": "long"
+        },
+        { "source": "Id",        "target": "legacy_sp_id", "type": "long" }
+      ]
+    }
+  ]
+}

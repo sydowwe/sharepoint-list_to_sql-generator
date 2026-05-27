@@ -61,9 +61,30 @@ validateCommand.SetAction(parse =>
     return 0;
 });
 
+var batchConfigOption = new Option<string>("--config") { Description = "Path to the batch JSON config file", Required = true };
+var batchOutOption = new Option<string?>("--out") { Description = "Output directory root (overrides config)" };
+var batchContinueOnErrorOption = new Option<bool>("--continue-on-error") { Description = "Continue running remaining profiles when one fails" };
+var batchDryRunOption = new Option<bool>("--dry-run") { Description = "Dry run (no SQL output)" };
+var batchVerboseOption = new Option<bool>("--verbose") { Description = "Verbose logging" };
+
+var batchCommand = new Command("batch", "Run multiple profiles sequentially")
+{
+    batchConfigOption, batchOutOption, batchContinueOnErrorOption, batchDryRunOption, batchVerboseOption
+};
+batchCommand.SetAction(parse =>
+{
+    var batchRunner = new BatchRunner();
+    return batchRunner.Run(new BatchRunner.Options(
+        parse.GetValue(batchConfigOption)!,
+        parse.GetValue(batchOutOption),
+        parse.GetValue(batchContinueOnErrorOption),
+        parse.GetValue(batchDryRunOption),
+        parse.GetValue(batchVerboseOption)));
+});
+
 var root = new RootCommand("SharePoint → PostgreSQL migration tool")
 {
-    runCommand, initCommand, validateCommand
+    runCommand, initCommand, validateCommand, batchCommand
 };
 
 return root.Parse(args).Invoke();

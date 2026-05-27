@@ -40,10 +40,22 @@ public sealed class TypeCoercer
                 ? CoercionResult.Ok(ts)
                 : CoercionResult.Fail($"Cannot parse '{raw}' as timestamp"),
             "enum" => CoerceEnum(raw, column),
-            "lookup" => CoercionResult.Ok(raw),
+            "lookup" => CoerceLookup(raw, column),
             _ => CoercionResult.Fail($"Unknown column type '{column.Type}'")
         };
     }
+
+    private static CoercionResult CoerceLookup(string raw, ColumnMapping column) =>
+        column.LookupValueType?.ToLowerInvariant() switch
+        {
+            "long" => long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l)
+                ? CoercionResult.Ok(l)
+                : CoercionResult.Fail($"Cannot parse lookup value '{raw}' as long"),
+            "int" => int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i)
+                ? CoercionResult.Ok(i)
+                : CoercionResult.Fail($"Cannot parse lookup value '{raw}' as int"),
+            _ => CoercionResult.Ok(raw)
+        };
 
     private static CoercionResult CoerceBool(string raw)
     {

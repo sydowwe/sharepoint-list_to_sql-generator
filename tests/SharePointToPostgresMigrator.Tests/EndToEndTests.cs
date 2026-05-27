@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Xunit;
 
@@ -89,6 +90,105 @@ public class EndToEndTests
 
             var report = File.ReadAllText(Path.Combine(outDir, "migration_report.json"));
             report.Should().Contain("\"RowsRead\": 5");
+        }
+        finally
+        {
+            try { Directory.Delete(tmp, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Cross_list_lookup_emits_typed_bigint_subquery()
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), "sp2pg_batch_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmp);
+        try
+        {
+            // clients CSV + profile
+            var clientsCsv = Path.Combine(tmp, "clients.csv");
+            File.WriteAllText(clientsCsv,
+                "ID,Title,Email\n" +
+                "1,Ján Novák,jan@x.com\n" +
+                "2,Mária Kováčová,maria@x.com\n");
+
+            var clientsProfile = Path.Combine(tmp, "clients.json");
+            File.WriteAllText(clientsProfile, """
+            {
+              "source": { "file": "clients.csv", "format": "csv", "culture": "sk-SK" },
+              "defaults": { "stringTransforms": ["trim"], "emptyStringAsNull": true, "onConflict": "doNothing", "conflictKey": ["legacy_sp_id"], "batchSize": 100 },
+              "targets": [
+                {
+                  "table": "client", "schema": "public",
+                  "columns": [
+                    { "source": "Title", "target": "name",         "type": "text", "required": true },
+                    { "source": "Email", "target": "email",        "type": "text" },
+                    { "source": "Id",    "target": "legacy_sp_id", "type": "long" }
+                  ]
+                }
+              ]
+            }
+            """);
+
+            // orders CSV + profile (Client column uses SP lookup format "id;#display")
+            var ordersCsv = Path.Combine(tmp, "orders.csv");
+            File.WriteAllText(ordersCsv,
+                "ID,Title,Amount,Client\n" +
+                "101,Order A,500.00,1;#Ján Novák\n" +
+                "102,Order B,200.00,2;#Mária Kováčová\n" +
+                "103,,100.00,1;#Ján Novák\n");   // rejected: Title required
+
+            var ordersProfile = Path.Combine(tmp, "orders.json");
+            File.WriteAllText(ordersProfile, """
+            {
+              "source": { "file": "orders.csv", "format": "csv", "culture": "sk-SK" },
+              "defaults": { "stringTransforms": ["trim"], "emptyStringAsNull": true, "onConflict": "doNothing", "conflictKey": ["legacy_sp_id"], "batchSize": 100 },
+              "targets": [
+                {
+                  "table": "order", "schema": "public",
+                  "columns": [
+                    { "source": "Title",  "target": "title",       "type": "text",    "required": true },
+                    { "source": "Amount", "target": "amount",      "type": "decimal" },
+                    {
+                      "source": "Client", "target": "client_id",  "type": "lookup",
+                      "sharepoint": "lookupId",
+                      "lookupTable": "client", "lookupColumn": "legacy_sp_id", "lookupValueType": "long"
+                    },
+                    { "source": "Id",     "target": "legacy_sp_id", "type": "long" }
+                  ]
+                }
+              ]
+            }
+            """);
+
+            // batch config
+            var batchConfig = Path.Combine(tmp, "batch.json");
+            File.WriteAllText(batchConfig, $$"""
+            {
+              "profiles": ["{{clientsProfile.Replace("\\", "\\\\")}}", "{{ordersProfile.Replace("\\", "\\\\")}}"],
+              "out": "{{Path.Combine(tmp, "out").Replace("\\", "\\\\")}}"
+            }
+            """);
+
+            var outDir = Path.Combine(tmp, "out");
+            var runner = new BatchRunner();
+            var exit = runner.Run(new BatchRunner.Options(batchConfig, outDir, false, false, false));
+            exit.Should().Be(0);
+
+            // orders SQL must use unquoted integer in subquery
+            var orderSqlDir = Directory.GetDirectories(outDir).First(d => d.Contains("orders"));
+            var orderSql = File.ReadAllText(Directory.GetFiles(orderSqlDir, "001_order.sql").Single());
+            orderSql.Should().Contain("INSERT INTO \"public\".\"order\"");
+            orderSql.Should().Contain("WHERE \"legacy_sp_id\" = 1 LIMIT 1");   // unquoted bigint
+            orderSql.Should().Contain("WHERE \"legacy_sp_id\" = 2 LIMIT 1");
+            orderSql.Should().NotContain("WHERE \"legacy_sp_id\" = '1'");       // must NOT be quoted
+
+            // rejected rows from both profiles are merged
+            var mergedRejected = File.ReadAllText(Path.Combine(outDir, "all_rejected_rows.csv"));
+            mergedRejected.Should().Contain("orders");
+            mergedRejected.Should().Contain("Required column 'title' is empty");
+
+            // batch report exists
+            File.Exists(Path.Combine(outDir, "batch_report.json")).Should().BeTrue();
         }
         finally
         {

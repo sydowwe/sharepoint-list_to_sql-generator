@@ -16,5 +16,6 @@ public sealed class ColumnMapping
     public string? LookupTable { get; set; }
     public string? LookupColumn { get; set; }
     public string? LookupSchema { get; set; }
+    public string? LookupValueType { get; set; }
     public string? Sharepoint { get; set; }
 }

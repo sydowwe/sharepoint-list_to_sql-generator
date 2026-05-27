@@ -1,0 +1,6 @@
+ID,Title,Amount,OrderDate,Status,Client
+101,Order Alpha,1500.50,2024-03-01,Pending,1;#Ján Novák
+102,Order Beta,320.00,2024-03-05,Completed,2;#Mária Kováčová
+103,Order Gamma,750.00,2024-03-10,Pending,1;#Ján Novák
+104,Order Delta,,2024-03-12,Unknown,3;#Unknown Client
+105,Order Epsilon,200.00,2024-03-15,Completed,
