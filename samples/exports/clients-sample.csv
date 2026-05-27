@@ -1,0 +1,6 @@
+ID,Title,Email,Notes,Created,ClientType,Manager,Category,Tags
+1,ján novák,JAN@firma.sk,"<p>Hlavný klient – pozor</p>",2024-01-15,Individual,42;#Anna Nováková,Premium,VIP;Trusted
+2,Firma s.r.o.,info@firma.sk,,2024-02-01,Company,1;#Boss,Standard,Active
+3,Eva Šťastná,eva@x.sk,Poznámka so &amp; entitou,2024-03-10,Individual,99;#Mgr,Premium,
+4,Test Co,bad-email,desc,2024-04-01,Company,,Standard,
+5,,empty@x.sk,no title,2024-05-01,Individual,,Premium,

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/SharePointToPostgresMigrator/SharePointToPostgresMigrator.csproj" />
+  <Project Path="tests/SharePointToPostgresMigrator.Tests/SharePointToPostgresMigrator.Tests.csproj" />
+</Solution>

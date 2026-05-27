@@ -1,0 +1,44 @@
+{
+  "source": {
+    "file": "../exports/clients-sample.csv",
+    "format": "csv",
+    "delimiter": ",",
+    "encoding": "utf-8",
+    "culture": "sk-SK",
+    "skipSystemColumns": true
+  },
+  "defaults": {
+    "stringTransforms": ["trim", "collapseWhitespace", "normalizeUnicode", "stripControlChars"],
+    "emptyStringAsNull": true,
+    "onConflict": "doNothing",
+    "conflictKey": ["legacy_sp_id"],
+    "batchSize": 500
+  },
+  "naturalKey": ["Email"],
+  "targets": [
+    {
+      "table": "client",
+      "schema": "public",
+      "columns": [
+        { "source": "Title",       "target": "name",             "type": "text", "required": true, "transforms": ["trim", "case:title"], "maxLength": 200 },
+        { "source": "Email",       "target": "email",            "type": "text", "transforms": ["trim", "case:lower"], "regex": "^[^@]+@[^@]+$" },
+        { "source": "Notes",       "target": "notes",            "type": "text", "transforms": ["stripHtml", "decodeHtmlEntities"], "nullIfEmpty": true },
+        { "source": "Created",     "target": "created_timestamp","type": "timestamptz" },
+        { "source": "ClientType",  "target": "type",             "type": "enum", "enumValues": ["Individual", "Company"] },
+        { "source": "Manager",     "target": "manager_name",     "type": "text", "sharepoint": "personDisplayName" },
+        { "source": "Category",    "target": "category_id",      "type": "lookup", "lookupTable": "category", "lookupColumn": "name" },
+        { "source": null,          "target": "is_active",        "type": "bool", "constant": true, "constantValue": "true" },
+        { "source": "Id",          "target": "legacy_sp_id",     "type": "long" }
+      ]
+    },
+    {
+      "table": "client_tag",
+      "parentRef": "client",
+      "fkColumn": "client_id",
+      "expandFrom": { "source": "Tags", "split": ";" },
+      "columns": [
+        { "source": "$expanded", "target": "tag", "type": "text", "transforms": ["trim"] }
+      ]
+    }
+  ]
+}
